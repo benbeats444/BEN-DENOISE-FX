@@ -1,0 +1,26 @@
+name: Build experimental M1 effect
+on: [workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get authorized SDK archive
+        env:
+          SDK_URL: ${{ secrets.AE_SDK_URL }}
+        run: |
+          test -n "$SDK_URL" || { echo 'Missing AE_SDK_URL secret'; exit 1; }
+          curl --fail --location --silent --show-error "$SDK_URL" -o "$RUNNER_TEMP/sdk.zip"
+          mkdir -p "$RUNNER_TEMP/ae_sdk"
+          ditto -x -k "$RUNNER_TEMP/sdk.zip" "$RUNNER_TEMP/ae_sdk"
+      - name: Test filter and build
+        run: |
+          clang++ -std=c++17 -O2 test.cpp -o "$RUNNER_TEMP/ben-test"
+          "$RUNNER_TEMP/ben-test"
+          AESDK_ROOT="$RUNNER_TEMP/ae_sdk" bash build-mac.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experimental-BenDenoise-arm64
+          path: dist/BenDenoise-arm64.zip
